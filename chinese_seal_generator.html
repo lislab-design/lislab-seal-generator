@@ -26,7 +26,7 @@
             border-radius: 15px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
             padding: 40px;
-            max-width: 700px;
+            max-width: 800px;
             width: 100%;
         }
 
@@ -38,7 +38,7 @@
         }
 
         .form-group {
-            margin-bottom: 25px;
+            margin-bottom: 20px;
         }
 
         label {
@@ -50,8 +50,10 @@
         }
 
         input[type="text"],
+        textarea,
         select,
-        input[type="range"] {
+        input[type="range"],
+        input[type="number"] {
             width: 100%;
             padding: 12px;
             border: 2px solid #ddd;
@@ -62,9 +64,15 @@
         }
 
         input[type="text"]:focus,
+        textarea:focus,
         select:focus {
             outline: none;
             border-color: #667eea;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 80px;
         }
 
         input[type="range"] {
@@ -188,16 +196,25 @@
             margin-top: 5px;
         }
 
-        .font-input-group {
+        .range-label {
             display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .font-selector {
+            display: grid;
+            grid-template-columns: 1fr auto;
             gap: 10px;
+            align-items: center;
         }
 
-        .font-input-group input {
-            flex: 1;
+        .font-selector input {
+            grid-column: 1;
         }
 
-        .font-input-group button {
+        .font-selector button {
+            grid-column: 2;
             padding: 12px 20px;
             background: #667eea;
             color: white;
@@ -208,7 +225,7 @@
             transition: all 0.3s;
         }
 
-        .font-input-group button:hover {
+        .font-selector button:hover {
             background: #5568d3;
         }
 
@@ -218,6 +235,7 @@
             border: 2px solid #ddd;
             border-radius: 8px;
             background: white;
+            margin-top: 10px;
         }
 
         .font-item {
@@ -240,10 +258,20 @@
             border-bottom: none;
         }
 
-        .range-label {
+        .slider-container {
             display: flex;
-            justify-content: space-between;
+            gap: 15px;
             align-items: center;
+        }
+
+        .slider-container input[type="range"] {
+            flex: 1;
+            width: auto;
+        }
+
+        .slider-container input[type="number"] {
+            width: 80px;
+            padding: 8px;
         }
     </style>
 </head>
@@ -256,8 +284,6 @@
             <textarea 
                 id="sealText" 
                 placeholder="輸入您的文字或公司名稱"
-                rows="4"
-                style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 8px; font-size: 16px; font-family: inherit; resize: vertical;"
             ></textarea>
             <div class="char-count">字數：<span id="charCount">0</span></div>
             <div id="textError" class="error"></div>
@@ -276,6 +302,7 @@
             <div class="form-group">
                 <label for="lineCount">行數</label>
                 <select id="lineCount">
+                    <option value="2">2 行</option>
                     <option value="3">3 行</option>
                     <option value="4">4 行</option>
                 </select>
@@ -315,30 +342,40 @@
                 <span>字體大小</span>
                 <span class="range-value"><span id="fontSizeValue">100</span>%</span>
             </label>
-            <input 
-                type="range" 
-                id="fontSize" 
-                min="50" 
-                max="200" 
-                value="100"
-                step="10"
-            >
+            <div class="slider-container">
+                <input 
+                    type="range" 
+                    id="fontSize" 
+                    min="50" 
+                    max="200" 
+                    value="100"
+                    step="5"
+                >
+                <input 
+                    type="number" 
+                    id="fontSizeNumber" 
+                    min="50" 
+                    max="200" 
+                    value="100"
+                    step="5"
+                >
+                <span>%</span>
+            </div>
             <div class="info-text">調整文字大小（50% - 200%）</div>
         </div>
 
         <div class="form-group">
             <label>選擇字體</label>
-            <div class="font-input-group">
+            <div class="font-selector">
                 <input 
                     type="text" 
                     id="fontInput" 
-                    placeholder="輸入字體名稱或從下方選擇"
+                    placeholder="已選擇字體"
                     readonly
                 >
-                <button onclick="toggleFontList()">選擇</button>
+                <button onclick="toggleFontList()">選擇字體</button>
             </div>
             <div id="fontList" class="font-list" style="display: none;"></div>
-            <div class="info-text">已選擇字體：<span id="selectedFont">微軟正黑體</span></div>
         </div>
 
         <div class="preview-section">
@@ -362,13 +399,14 @@
         const cornerRadiusInput = document.getElementById('cornerRadius');
         const radiusValue = document.getElementById('radiusValue');
         const fontInput = document.getElementById('fontInput');
+        const fontSizeInput = document.getElementById('fontSize');
+        const fontSizeNumber = document.getElementById('fontSizeNumber');
+        const fontSizeValue = document.getElementById('fontSizeValue');
         const fontListDiv = document.getElementById('fontList');
-        const selectedFontSpan = document.getElementById('selectedFont');
         const downloadBtn = document.getElementById('downloadBtn');
         const textError = document.getElementById('textError');
         const charCount = document.getElementById('charCount');
 
-        // 常見的中文字體列表
         const commonFonts = [
             { name: '微軟正黑體', value: "'Microsoft YaHei', '微軟正黑體', sans-serif" },
             { name: '宋體', value: "'SimSun', '宋體', serif" },
@@ -379,7 +417,6 @@
             { name: '華文楷體', value: "'STKaiti', '華文楷體', serif" },
             { name: '華文宋體', value: "'STSong', '華文宋體', serif" },
             { name: '華文細黑', value: "'STHeiti', '華文細黑', sans-serif" },
-            { name: '文鼎ＰＬ中楷', value: "'DFPLKaiMedium', '文鼎ＰＬ中楷', serif" },
             { name: '思源黑體', value: "'Noto Sans CJK SC', '思源黑體', sans-serif" },
             { name: '思源宋體', value: "'Noto Serif CJK SC', '思源宋體', serif" },
             { name: 'Arial', value: "'Arial', sans-serif" },
@@ -391,8 +428,8 @@
         ];
 
         let selectedFont = commonFonts[0];
+        let fontSizePercent = 100;
 
-        // 初始化字體列表
         function initFontList() {
             fontListDiv.innerHTML = '';
             commonFonts.forEach((font, index) => {
@@ -412,27 +449,21 @@
         function selectFont(font, index) {
             selectedFont = font;
             fontInput.value = font.name;
-            selectedFontSpan.textContent = font.name;
-
-            // 更新選中狀態
             document.querySelectorAll('.font-item').forEach((item, i) => {
                 item.classList.toggle('selected', i === index);
             });
-
             fontListDiv.style.display = 'none';
             generateSeal();
         }
 
-        // 初始化時生成預設
         window.addEventListener('load', () => {
             initFontList();
             fontInput.value = selectedFont.name;
-            sealTextInput.value = '儷舍日研\n室內裝修\n設計工程';
+            sealTextInput.value = '儷舍日研室內裝修設計工程有限公司';
             updateCharCount();
             generateSeal();
         });
 
-        // 實時監聽輸入
         sealTextInput.addEventListener('input', () => {
             textError.textContent = '';
             updateCharCount();
@@ -441,7 +472,20 @@
             }
         });
 
-        // 監聽其他選項變化
+        fontSizeInput.addEventListener('input', () => {
+            fontSizePercent = parseInt(fontSizeInput.value);
+            fontSizeNumber.value = fontSizePercent;
+            fontSizeValue.textContent = fontSizePercent;
+            generateSeal();
+        });
+
+        fontSizeNumber.addEventListener('input', () => {
+            fontSizePercent = parseInt(fontSizeNumber.value);
+            fontSizeInput.value = fontSizePercent;
+            fontSizeValue.textContent = fontSizePercent;
+            generateSeal();
+        });
+
         sealShapeSelect.addEventListener('change', generateSeal);
         lineCountSelect.addEventListener('change', generateSeal);
         frameColorSelect.addEventListener('change', generateSeal);
@@ -450,7 +494,6 @@
             generateSeal();
         });
 
-        // 點擊其他地方關閉字體列表
         document.addEventListener('click', (e) => {
             if (!e.target.closest('.form-group:has(#fontInput)')) {
                 fontListDiv.style.display = 'none';
@@ -465,7 +508,6 @@
 
         function generateSeal() {
             const text = sealTextInput.value.trim();
-
             if (text.length === 0) {
                 textError.textContent = '請輸入文字';
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -474,94 +516,80 @@
             }
 
             textError.textContent = '';
-
             const shape = sealShapeSelect.value;
             const lineCount = parseInt(lineCountSelect.value);
             const color = frameColorSelect.value;
             const fontFamily = selectedFont.value;
             const radius = parseInt(cornerRadiusInput.value);
 
-            // 清空畫布
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // 繪製背景
             ctx.fillStyle = '#ffffff';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // 繪製框形
-            drawFrame(shape, color, lineCount, radius);
-
-            // 繪製文字
-            drawText(text, color, fontFamily, lineCount);
+            drawFrame(ctx, shape, color, lineCount, radius, canvas.width, canvas.height);
+            drawText(ctx, text, color, fontFamily, lineCount, canvas.width, canvas.height);
 
             downloadBtn.disabled = false;
         }
 
-        function drawFrame(shape, color, lineCount, radius) {
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
+        function drawFrame(context, shape, color, lineCount, radius, width, height) {
+            const centerX = width / 2;
+            const centerY = height / 2;
+            let frameHeight = 140;
+            if (lineCount === 2) frameHeight = 140;
+            else if (lineCount === 3) frameHeight = 180;
+            else if (lineCount === 4) frameHeight = 220;
 
-            ctx.strokeStyle = color;
-            ctx.lineWidth = 3;
-            ctx.fillStyle = 'transparent';
-
-            // 根據行數調整框的高度
-            let frameHeight = 200;
-            if (lineCount === 4) {
-                frameHeight = 240;
-            }
+            context.strokeStyle = color;
+            context.lineWidth = 3;
+            context.fillStyle = 'transparent';
 
             switch (shape) {
                 case 'square':
-                    const squareSize = Math.max(200, frameHeight);
+                    const squareSize = Math.max(180, frameHeight);
                     const x1 = centerX - squareSize / 2;
                     const y1 = centerY - squareSize / 2;
-                    drawRoundRect(ctx, x1, y1, squareSize, squareSize, radius);
-                    ctx.stroke();
+                    drawRoundRect(context, x1, y1, squareSize, squareSize, radius);
+                    context.stroke();
                     break;
-
                 case 'circle':
-                    ctx.beginPath();
-                    ctx.arc(centerX, centerY, Math.max(100, frameHeight / 2), 0, Math.PI * 2);
-                    ctx.stroke();
+                    context.beginPath();
+                    context.arc(centerX, centerY, Math.max(90, frameHeight / 2), 0, Math.PI * 2);
+                    context.stroke();
                     break;
-
                 case 'rectangle':
-                    const rectWidth = 220;
+                    const rectWidth = 200;
                     const x2 = centerX - rectWidth / 2;
                     const y2 = centerY - frameHeight / 2;
-                    drawRoundRect(ctx, x2, y2, rectWidth, frameHeight, radius);
-                    ctx.stroke();
+                    drawRoundRect(context, x2, y2, rectWidth, frameHeight, radius);
+                    context.stroke();
                     break;
             }
         }
 
-        function drawRoundRect(ctx, x, y, width, height, radius) {
-            ctx.beginPath();
-            ctx.moveTo(x + radius, y);
-            ctx.lineTo(x + width - radius, y);
-            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
-            ctx.lineTo(x + width, y + height - radius);
-            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-            ctx.lineTo(x + radius, y + height);
-            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
-            ctx.lineTo(x, y + radius);
-            ctx.quadraticCurveTo(x, y, x + radius, y);
-            ctx.closePath();
+        function drawRoundRect(context, x, y, width, height, radius) {
+            context.beginPath();
+            context.moveTo(x + radius, y);
+            context.lineTo(x + width - radius, y);
+            context.quadraticCurveTo(x + width, y, x + width, y + radius);
+            context.lineTo(x + width, y + height - radius);
+            context.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            context.lineTo(x + radius, y + height);
+            context.quadraticCurveTo(x, y + height, x, y + height - radius);
+            context.lineTo(x, y + radius);
+            context.quadraticCurveTo(x, y, x + radius, y);
+            context.closePath();
         }
 
-        function drawText(text, color, fontFamily, lineCount) {
-            const centerX = canvas.width / 2;
-            const centerY = canvas.height / 2;
+        function drawText(context, text, color, fontFamily, lineCount, width, height) {
+            const centerX = width / 2;
+            const centerY = height / 2;
 
-            // 分行處理
-            const lines = text.split('\n').filter(line => line.trim().length > 0);
-
-            // 如果沒有換行符，自動分行
+            let lines = text.split('\n').filter(line => line.trim().length > 0);
             if (lines.length === 1) {
                 const chars = lines[0].split('');
                 const charsPerLine = Math.ceil(chars.length / lineCount);
-                lines.length = 0;
+                lines = [];
                 for (let i = 0; i < lineCount; i++) {
                     const start = i * charsPerLine;
                     const end = Math.min(start + charsPerLine, chars.length);
@@ -571,28 +599,24 @@
                 }
             }
 
-            // 計算字體大小
-            let fontSize = 32;
-            if (lineCount === 3) {
-                fontSize = 40;
-            } else if (lineCount === 4) {
-                fontSize = 32;
-            }
+            let baseFontSize = 28;
+            if (lineCount === 2) baseFontSize = 40;
+            else if (lineCount === 3) baseFontSize = 32;
+            else if (lineCount === 4) baseFontSize = 26;
 
-            // 計算行間距
-            const lineHeight = fontSize + 8;
-            const totalHeight = lineHeight * lines.length - 8;
+            const fontSize = Math.round(baseFontSize * fontSizePercent / 100);
+            const lineHeight = fontSize + 6;
+            const totalHeight = lineHeight * lines.length - 6;
             const startY = centerY - totalHeight / 2;
 
-            ctx.fillStyle = color;
-            ctx.font = `bold ${fontSize}px ${fontFamily}`;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'top';
+            context.fillStyle = color;
+            context.font = `bold ${fontSize}px ${fontFamily}`;
+            context.textAlign = 'center';
+            context.textBaseline = 'top';
 
-            // 繪製每一行文字
             lines.forEach((line, index) => {
                 const y = startY + index * lineHeight;
-                ctx.fillText(line, centerX, y);
+                context.fillText(line, centerX, y);
             });
         }
 
@@ -603,13 +627,11 @@
                 return;
             }
 
-            // 創建臨時 canvas 用於下載（高解析度）
             const downloadCanvas = document.createElement('canvas');
             downloadCanvas.width = 800;
             downloadCanvas.height = 800;
             const downloadCtx = downloadCanvas.getContext('2d');
 
-            // 複製繪製邏輯到高解析度 canvas
             downloadCtx.fillStyle = '#ffffff';
             downloadCtx.fillRect(0, 0, downloadCanvas.width, downloadCanvas.height);
 
@@ -619,81 +641,9 @@
             const fontFamily = selectedFont.value;
             const radius = parseInt(cornerRadiusInput.value);
 
-            // 繪製框形（放大版本）
-            const centerX = downloadCanvas.width / 2;
-            const centerY = downloadCanvas.height / 2;
+            drawFrame(downloadCtx, shape, color, lineCount, radius * 2, downloadCanvas.width, downloadCanvas.height);
+            drawText(downloadCtx, text, color, fontFamily, lineCount, downloadCanvas.width, downloadCanvas.height);
 
-            downloadCtx.strokeStyle = color;
-            downloadCtx.lineWidth = 8;
-            downloadCtx.fillStyle = 'transparent';
-
-            let frameHeight = 500;
-            if (lineCount === 4) {
-                frameHeight = 600;
-            }
-
-            switch (shape) {
-                case 'square':
-                    const squareSize = Math.max(500, frameHeight);
-                    const x1 = centerX - squareSize / 2;
-                    const y1 = centerY - squareSize / 2;
-                    drawRoundRect(downloadCtx, x1, y1, squareSize, squareSize, radius * 2);
-                    downloadCtx.stroke();
-                    break;
-
-                case 'circle':
-                    downloadCtx.beginPath();
-                    downloadCtx.arc(centerX, centerY, Math.max(250, frameHeight / 2), 0, Math.PI * 2);
-                    downloadCtx.stroke();
-                    break;
-
-                case 'rectangle':
-                    const rectWidth = 550;
-                    const x2 = centerX - rectWidth / 2;
-                    const y2 = centerY - frameHeight / 2;
-                    drawRoundRect(downloadCtx, x2, y2, rectWidth, frameHeight, radius * 2);
-                    downloadCtx.stroke();
-                    break;
-            }
-
-            // 繪製文字（放大版本）
-            const lines = text.split('\n').filter(line => line.trim().length > 0);
-
-            if (lines.length === 1) {
-                const chars = lines[0].split('');
-                const charsPerLine = Math.ceil(chars.length / lineCount);
-                lines.length = 0;
-                for (let i = 0; i < lineCount; i++) {
-                    const start = i * charsPerLine;
-                    const end = Math.min(start + charsPerLine, chars.length);
-                    if (start < chars.length) {
-                        lines.push(chars.slice(start, end).join(''));
-                    }
-                }
-            }
-
-            let fontSize = 80;
-            if (lineCount === 3) {
-                fontSize = 100;
-            } else if (lineCount === 4) {
-                fontSize = 80;
-            }
-
-            const lineHeight = fontSize + 20;
-            const totalHeight = lineHeight * lines.length - 20;
-            const startY = centerY - totalHeight / 2;
-
-            downloadCtx.fillStyle = color;
-            downloadCtx.font = `bold ${fontSize}px ${fontFamily}`;
-            downloadCtx.textAlign = 'center';
-            downloadCtx.textBaseline = 'top';
-
-            lines.forEach((line, index) => {
-                const y = startY + index * lineHeight;
-                downloadCtx.fillText(line, centerX, y);
-            });
-
-            // 下載
             const link = document.createElement('a');
             link.href = downloadCanvas.toDataURL('image/png');
             const timestamp = new Date().getTime();
